@@ -48,9 +48,12 @@ button{
   background:none;
   border:0;
   cursor:pointer;
-  transition:transform .12s ease, background .15s ease, color .15s ease;
+  transition:transform .12s cubic-bezier(.2,.8,.2,1), background .15s ease, color .15s ease, box-shadow .15s ease;
 }
-button:active{transform:scale(.96)}
+button:active{transform:scale(.94)}
+li{transition:background .15s ease}
+.th,.cov{transition:transform .2s ease}
+.th:active,.cov:active{transform:scale(.96)}
 button:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 #app{
   max-width:520px;
@@ -234,6 +237,13 @@ li{user-select:none;-webkit-user-select:none}
   border-radius:18px;
   box-shadow:var(--shadow-lg);
   z-index:5;
+  transform:translateY(20px);
+  opacity:0;
+  transition:transform .3s cubic-bezier(.2,.8,.2,1), opacity .25s ease;
+}
+#mini.show{
+  transform:none;
+  opacity:1;
 }
 #mini[hidden]{display:none}
 .mm{
@@ -293,6 +303,15 @@ li{user-select:none;-webkit-user-select:none}
   z-index:10;
   overflow:auto;
   padding:calc(env(safe-area-inset-top) + 12px) 24px calc(env(safe-area-inset-bottom) + 28px);
+  opacity:0;
+  transform:translateY(12px);
+  transition:opacity .28s cubic-bezier(.2,.8,.2,1), transform .28s cubic-bezier(.2,.8,.2,1);
+  pointer-events:none;
+}
+#full.show{
+  opacity:1;
+  transform:none;
+  pointer-events:auto;
 }
 #full[hidden]{display:none}
 .fin{max-width:480px;margin:0 auto}
@@ -358,6 +377,13 @@ input[type=range]{
   align-items:flex-end;
   backdrop-filter:blur(4px);
   -webkit-backdrop-filter:blur(4px);
+  opacity:0;
+  transition:opacity .25s ease;
+  pointer-events:none;
+}
+#sheetWrap.show{
+  opacity:1;
+  pointer-events:auto;
 }
 #sheetWrap[hidden]{display:none}
 #sheet{
@@ -371,7 +397,10 @@ input[type=range]{
   flex-direction:column;
   padding-bottom:env(safe-area-inset-bottom);
   box-shadow:0 -8px 32px rgba(0,0,0,.2);
+  transform:translateY(100%);
+  transition:transform .3s cubic-bezier(.2,.8,.2,1);
 }
+#sheetWrap.show #sheet{transform:none}
 .shh{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 10px}
 .shh h3{font-size:1.1rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
 #shdone{color:var(--acc);font-weight:700;font-size:1.05rem}
@@ -576,7 +605,7 @@ function removeTrack(t){
  URL.revokeObjectURL(t.url);if(t.cover)URL.revokeObjectURL(t.cover);dbDel(t.id);tracks=tracks.filter(x=>x!==t);
  playlists.forEach(p=>p.ids=p.ids.filter(i=>i!==t.id));save();
  const k=queue.indexOf(t);
- if(k>=0){if(k===qi){want=false;audio.pause();audio.removeAttribute('src');queue=[];qi=-1;$('#mini').hidden=true;$('#full').hidden=true}else{queue.splice(k,1);if(k<qi)qi--}}
+ if(k>=0){if(k===qi){want=false;audio.pause();audio.removeAttribute('src');queue=[];qi=-1;$('#mini').classList.remove('show');setTimeout(()=>$('#mini').hidden=true,280);$('#full').classList.remove('show');setTimeout(()=>$('#full').hidden=true,280)}else{queue.splice(k,1);if(k<qi)qi--}}
  render();
 }
 
@@ -587,7 +616,7 @@ function loadCur(go){
  advancing=false;audio.src=t.url;applyLoop();
  if(go)audio.play().catch(()=>{});
  try{setHandlers()}catch(e){}
- $('#ftitle').textContent=t.name;$('#mtitle').textContent=t.name;$('#fsub').textContent=(queueName?queueName+' · ':'')+`Brano ${qi+1} di ${queue.length}`;$('#mini').hidden=false;
+ $('#ftitle').textContent=t.name;$('#mtitle').textContent=t.name;$('#fsub').textContent=(queueName?queueName+' · ':'')+`Brano ${qi+1} di ${queue.length}`;const m=$('#mini');m.hidden=false;requestAnimationFrame(()=>m.classList.add('show'));
  try{
   const root=document.documentElement.style;root.setProperty('--h',t.h);
   t.cover?root.setProperty('--lab',`center/cover url(${t.cover})`):root.removeProperty('--lab');
@@ -611,17 +640,17 @@ const toggleAudio=()=>{if(audio.paused)audio.play().catch(()=>{});else{want=fals
 /* ---- Interfaccia ---- */
 function sheet(title,build){
  const w=$('#sheetWrap'),l=$('#shl');$('#sh').textContent=title;
- const close=()=>{w.hidden=true;render()};
+ const close=()=>{w.classList.remove('show');setTimeout(()=>{w.hidden=true;render()},250)};
  const paint=()=>{l.innerHTML='';build().forEach(it=>{
   if(it.node){l.append(it.node(close));return}
   const b=h('button','si'+(it.danger?' dg':''),null,()=>{it.fn&&it.fn();it.keep?paint():close()});
   b.append(h('span',null,it.text));if(it.check!==undefined)b.append(h('span','ck'+(it.check?' on':''),it.check?'✓':''));l.append(b)})};
- w.onclick=e=>{if(e.target===w)close()};$('#shdone').onclick=close;paint();w.hidden=false;
+ w.onclick=e=>{if(e.target===w)close()};$('#shdone').onclick=close;paint();w.hidden=false;requestAnimationFrame(()=>w.classList.add('show'));
 }
 function songMenu(t){sheet(t.name,()=>[
  ...playlists.map(p=>({text:p.name,check:p.ids.includes(t.id),keep:1,fn:()=>toggle(p,t.id)})),
  {text:'＋ Nuova playlist con questo brano',fn:()=>newPl(t.id)},
- {text:'📷 Imposta copertina',fn:()=>{coverTarget=t;$('#coverFile').click();setTimeout(()=>{if(coverTarget===t)coverTarget=null},300)}},
+ {text:'📷 Imposta copertina',fn:()=>{coverTarget=t;$('#coverFile').click()}},
  ...(t.cover?[{text:'✕ Rimuovi copertina',danger:1,fn:()=>removeCover(t)}]:[]),
  {text:'Elimina dalla libreria',danger:1,fn:()=>{if(confirm('Rimuovere “'+t.name+'” dalla libreria?'))removeTrack(t)}}])}
 async function setCover(t,file){
@@ -727,8 +756,8 @@ function setLoop(m){
 }
 $('#loop').onclick=()=>setLoop(loopMode==='all'?'one':loopMode==='one'?'off':'all');
 {let m='all';try{m=localStorage.getItem('gd_loop')||'all'}catch(e){}setLoop(LOOPS[m]?m:'all')}
-$('#miniOpen').onclick=()=>{$('#full').hidden=false};
-$('#close').onclick=()=>{$('#full').hidden=true};
+$('#miniOpen').onclick=()=>{const f=$('#full');f.hidden=false;requestAnimationFrame(()=>f.classList.add('show'))};
+$('#close').onclick=()=>{const f=$('#full');f.classList.remove('show');setTimeout(()=>f.hidden=true,280)};
 $('#file').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
 const ms=navigator.mediaSession;
 try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
@@ -740,7 +769,7 @@ function restoreSess(){
   const L=s.ids.map(byId).filter(Boolean);if(!L.length)return;
   const cur=byId(s.ids[s.qi]);let i=L.indexOf(cur);if(i<0)i=0;
   queue=L;qi=i;queueName=s.name||'';setShuffle(!!s.shuffle);loadCur(false);
-  if(s.pos>1){
+  if(cur&&s.pos>1){
    const setPos=()=>{try{audio.currentTime=s.pos}catch(e){}};
    if(audio.readyState>=1)setPos();
    else audio.addEventListener('loadedmetadata',setPos,{once:true});
