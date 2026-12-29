@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<title>Giradischi</title>
+<title>Giradischi · Modalità Auto</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14161f">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💿</text></svg>">
@@ -94,6 +94,20 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 .si.dg{color:#e5484d}
 .ck{width:22px;height:22px;border:2px solid var(--line);border-radius:50%;display:grid;place-items:center;font-size:.8rem;flex:none}
 .ck.on{background:var(--acc);border-color:var(--acc);color:var(--accink)}
+body.car #app{max-width:none;padding:calc(env(safe-area-inset-top) + 20px) 24px calc(200px + env(safe-area-inset-bottom))}
+body.car h1{font-size:2.2rem}
+body.car .pill{padding:14px 22px;font-size:1.1rem}
+body.car .row>button{padding:18px;font-size:1.15rem;border-radius:18px}
+body.car #tabs button{padding:20px;font-size:1.15rem}
+body.car #mini{bottom:calc(70px + env(safe-area-inset-bottom) + 12px);border-radius:20px}
+body.car #mplay{width:64px;height:64px;font-size:1.5rem}
+body.car .ctl button{width:56px;height:56px;font-size:1.4rem}
+body.car .ctl .play{width:80px;height:80px;font-size:1.9rem}
+body.car #ftitle{font-size:1.6rem}
+body.car .th{width:56px;height:56px}
+body.car li .t{padding:16px 12px 16px 16px}
+#carBtn{position:fixed;top:calc(env(safe-area-inset-top) + 10px);right:14px;z-index:6;background:var(--panel);border:1px solid var(--line);border-radius:50%;width:44px;height:44px;font-size:1.3rem;box-shadow:0 4px 12px #0003}
+body.car #carBtn{background:var(--acc);color:var(--accink);border-color:var(--acc)}
 </style>
 </head>
 <body>
@@ -103,6 +117,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
  <button id="mplay" aria-label="Riproduci">▶</button>
 </div>
 <nav id="tabs"><button data-v="lib">Brani</button><button data-v="pl">Playlist</button></nav>
+<button id="carBtn" aria-label="Modalità Auto" title="Modalità Auto">🚗</button>
 
 <section id="full" hidden><div class="fin">
  <button id="close" aria-label="Chiudi">⌄</button>
@@ -129,7 +144,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 <script>
 const $=s=>document.querySelector(s), audio=$('#audio'), app=$('#app');
 const h=(t,c,x,f)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;if(f)e.onclick=f;return e};
-let want=false, tracks=[], playlists=[], queue=[], qi=-1, view='lib', openPl=null, loopMode='all', shuffle=false, db=null, seeking=false, uid=0, advancing=false, q='';
+let want=false, tracks=[], playlists=[], queue=[], qi=-1, view='lib', openPl=null, loopMode='all', shuffle=false, db=null, seeking=false, uid=0, advancing=false, q='', carMode=false, lastSave=0, queueName='', listName='';
 
 /* ---- Archivio: brani in IndexedDB, playlist in localStorage ---- */
 function openDB(){return new Promise(r=>{try{const q=indexedDB.open('giradischi',2);
@@ -247,19 +262,19 @@ function removeTrack(t){
 }
 
 /* ---- Riproduzione ---- */
-function play(list,i){queue=list.slice();qi=i;loadCur(true)}
+function play(list,i){queue=list.slice();qi=i;queueName=listName;loadCur(true)}
 function loadCur(go){
  const t=queue[qi];advancing=false;audio.src=t.url;applyLoop();
  if(go)audio.play().catch(()=>{});
  try{setHandlers()}catch(e){}
- $('#ftitle').textContent=t.name;$('#mtitle').textContent=t.name;$('#fsub').textContent=`Brano ${qi+1} di ${queue.length}`;$('#mini').hidden=false;
+ $('#ftitle').textContent=t.name;$('#mtitle').textContent=t.name;$('#fsub').textContent=(queueName?queueName+' · ':'')+`Brano ${qi+1} di ${queue.length}`;$('#mini').hidden=false;
  try{
   const root=document.documentElement.style;root.setProperty('--h',t.h);
   t.cover?root.setProperty('--lab',`center/cover url(${t.cover})`):root.removeProperty('--lab');
   $('#art').hidden=!t.cover;$('#disc').hidden=!!t.cover;if(t.cover)$('#art').src=t.cover;
  }catch(e){}
- try{if(ms)ms.metadata=new MediaMetadata({title:t.name,artist:'Giradischi',artwork:t.cover?[{src:t.cover,sizes:'320x320',type:'image/jpeg'}]:[]})}
- catch(e){try{if(ms)ms.metadata=new MediaMetadata({title:t.name,artist:'Giradischi'})}catch(e2){}}
+ try{if(ms)ms.metadata=new MediaMetadata({title:t.name,artist:'Giradischi',album:queueName||'Giradischi',artwork:t.cover?[{src:t.cover,sizes:'320x320',type:'image/jpeg'}]:[]})}
+ catch(e){try{if(ms)ms.metadata=new MediaMetadata({title:t.name,artist:'Giradischi',album:queueName||'Giradischi'})}catch(e2){}}
  render();
 }
 function step(dir,auto){
@@ -301,16 +316,17 @@ const hdr=(title,btn)=>{const d=h('div','top');d.append(h('h1',null,title));if(b
 function render(){
  syncHeart();applyLoop();app.innerHTML='';
  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('act',b.dataset.v===view));
- if(view==='lib'){
+ if(view==='lib'){listName='Tutti i brani';
   app.append(hdr('Brani',h('button','pill','＋ Aggiungi',()=>$('#file').click())));
   if(!tracks.length)return app.append(h('div','empty','La libreria è vuota.\nTocca “Aggiungi” e scegli i file audio dall’iPhone.'));
+  const qs=h('div','row');qs.append(h('button',null,'▶ In ordine',()=>{setShuffle(false);play(tracks,0)}),h('button',null,'🔀 Casuale',()=>{setShuffle(true);play(tracks,Math.floor(Math.random()*tracks.length))}));app.append(qs);
   const inp=h('input','srch');inp.type='search';inp.placeholder='Cerca nei brani';inp.value=q;inp.setAttribute('autocapitalize','off');
   const ul=h('ul'),fill=()=>{ul.innerHTML='';const n=norm(q),L=n?tracks.filter(t=>norm(t.name).includes(n)):tracks;
    L.forEach((t,i)=>ul.append(row(t,L,i,h('button','x','⋯',()=>songMenu(t)))));
    if(!L.length)ul.append(h('li','empty','Nessun risultato'))};
   inp.oninput=()=>{q=inp.value;fill()};fill();app.append(inp,ul);
  }else if(openPl&&playlists.find(p=>p.id===openPl)){
-  const p=playlists.find(p=>p.id===openPl),L=plTracks(p);
+  const p=playlists.find(p=>p.id===openPl),L=plTracks(p);listName=p.name;
   app.append(h('button','back','‹ Playlist',()=>{openPl=null;render()}),h('h1','big',p.name),h('div','sub2',count(L.length)));
   const r=h('div','row');
   r.append(h('button',null,'▶ Riproduci',()=>L.length&&(setShuffle(false),play(L,0))),h('button',null,'🔀 Casuale',()=>{if(L.length){setShuffle(true);play(L,Math.floor(Math.random()*L.length))}}));
@@ -364,12 +380,27 @@ $('#miniOpen').onclick=()=>{$('#full').hidden=false};
 $('#close').onclick=()=>{$('#full').hidden=true};
 $('#file').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
 const ms=navigator.mediaSession;
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+/* Ricorda cosa stavi ascoltando: alla riapertura il brano è già pronto, basta un tocco su play (o il tasto del volante) */
+function saveSess(){try{if(qi<0)return;localStorage.setItem('gd_sess',JSON.stringify({ids:queue.map(t=>t.id),qi,pos:audio.currentTime||0,shuffle,name:queueName}))}catch(e){}}
+function restoreSess(){
+ try{
+  const s=JSON.parse(localStorage.getItem('gd_sess')||'null');if(!s||!s.ids)return;
+  const L=s.ids.map(byId).filter(Boolean);if(!L.length)return;
+  const cur=byId(s.ids[s.qi]);let i=L.indexOf(cur);if(i<0)i=0;
+  queue=L;qi=i;queueName=s.name||'';setShuffle(!!s.shuffle);loadCur(false);
+  if(cur&&s.pos>1)audio.addEventListener('loadedmetadata',()=>{try{audio.currentTime=s.pos}catch(e){}},{once:true});
+ }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveSess()});
+addEventListener('pagehide',saveSess);
 audio.onplay=()=>{if(sleepAt&&Date.now()>=sleepAt)setSleepAt(0);want=true;if(ms)ms.playbackState='playing';$('#play').textContent=$('#mplay').textContent='⏸';$('#disc').classList.add('on');$('#mdisc').classList.add('on')};
-audio.onpause=()=>{if(ms)ms.playbackState='paused';$('#play').textContent=$('#mplay').textContent='▶';$('#disc').classList.remove('on');$('#mdisc').classList.remove('on')};
+audio.onpause=()=>{saveSess();if(ms)ms.playbackState='paused';$('#play').textContent=$('#mplay').textContent='▶';$('#disc').classList.remove('on');$('#mdisc').classList.remove('on')};
 audio.onended=()=>{if(sleepEnd){sleepNow();return}if(audio.loop){audio.currentTime=0;audio.play().catch(()=>{});return}step(1,true)};
 audio.onloadedmetadata=()=>$('#dur').textContent=fmt(audio.duration);
 const canAdvance=()=>queue.length>1&&(shuffle||loopMode==='all'||qi<queue.length-1);
 audio.ontimeupdate=()=>{
+ if(Date.now()-lastSave>5000){lastSave=Date.now();saveSess()}
  if(sleepAt){if(Date.now()>=sleepAt){sleepNow();return}updateSleep()}
  if(sleepEnd&&!audio.paused&&audio.duration>2&&audio.duration-audio.currentTime<0.35){sleepNow();return}
  if(!advancing&&!audio.loop&&!audio.paused&&audio.duration>2&&audio.duration-audio.currentTime<0.35&&canAdvance()){advancing=true;step(1,true);return}
@@ -421,6 +452,15 @@ $('#sleepBtn').onclick=()=>sheet('Timer di spegnimento',()=>[
  {text:'Alla fine del brano',fn:()=>{setSleepAt(0);sleepEnd=true;updateSleep()}},
  ...((sleepAt||sleepEnd)?[{text:'Disattiva il timer',danger:1,fn:()=>setSleepAt(0)}]:[])]);
 
+/* ---- Modalità Auto (ottimizzata per uso in macchina / CarPlay) ---- */
+function setCarMode(on){
+ carMode=on;document.body.classList.toggle('car',on);
+ try{localStorage.setItem('gd_car',on?'1':'0')}catch(e){}
+ $('#carBtn').textContent=on?'🚘':'🚗';
+}
+$('#carBtn').onclick=()=>setCarMode(!carMode);
+{let c=false;try{c=localStorage.getItem('gd_car')==='1'}catch(e){}setCarMode(c)}
+
 /* ---- Avvio ---- */
 (async()=>{
  load();render();
@@ -432,6 +472,7 @@ $('#sleepBtn').onclick=()=>sheet('Timer di spegnimento',()=>[
   addTrack(r.name,r.blob,r.id,c);
  }
  render();
+ if(tracks.length)restoreSess();
  for(const r of todo){const c=await getCover(r.blob);cPut(r.id,c);const t=byId(r.id);if(t&&c)t.cover=URL.createObjectURL(c)}
  if(todo.length)render();
 })();
