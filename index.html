@@ -139,12 +139,13 @@ body.car #carBtn{background:var(--acc);color:var(--accink);border-color:var(--ac
 
 <div id="sheetWrap" hidden><div id="sheet"><div class="shh"><h3 id="sh"></h3><button id="shdone">Fatto</button></div><div id="shl"></div></div></div>
 <input type="file" id="file" accept="audio/*,.mp3,.m4a,.wav,.flac,.aac,.ogg" multiple>
+<input type="file" id="coverFile" accept="image/*" style="position:absolute;opacity:0;pointer-events:none">
 <audio id="audio" preload="metadata" playsinline></audio>
 
 <script>
 const $=s=>document.querySelector(s), audio=$('#audio'), app=$('#app');
 const h=(t,c,x,f)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;if(f)e.onclick=f;return e};
-let want=false, tracks=[], playlists=[], queue=[], qi=-1, view='lib', openPl=null, loopMode='all', shuffle=false, db=null, seeking=false, uid=0, advancing=false, q='', carMode=false, lastSave=0, queueName='', listName='';
+let want=false, tracks=[], playlists=[], queue=[], qi=-1, view='lib', openPl=null, loopMode='all', shuffle=false, db=null, seeking=false, uid=0, advancing=false, q='', carMode=false, lastSave=0, queueName='', listName='', coverTarget=null;
 
 /* ---- Archivio: brani in IndexedDB, playlist in localStorage ---- */
 function openDB(){return new Promise(r=>{try{const q=indexedDB.open('giradischi',2);
@@ -301,7 +302,38 @@ function sheet(title,build){
 function songMenu(t){sheet(t.name,()=>[
  ...playlists.map(p=>({text:p.name,check:p.ids.includes(t.id),keep:1,fn:()=>toggle(p,t.id)})),
  {text:'＋ Nuova playlist con questo brano',fn:()=>newPl(t.id)},
+ {text:'📷 Imposta copertina',fn:()=>{coverTarget=t;$('#coverFile').click()}},
+ ...(t.cover?[{text:'✕ Rimuovi copertina',danger:1,fn:()=>removeCover(t)}]:[]),
  {text:'Elimina dalla libreria',danger:1,fn:()=>{if(confirm('Rimuovere “'+t.name+'” dalla libreria?'))removeTrack(t)}}])}
+async function setCover(t,file){
+ const blob=await shrink(file);if(!blob)return;
+ cPut(t.id,blob);
+ if(t.cover)URL.revokeObjectURL(t.cover);
+ t.cover=URL.createObjectURL(blob);
+ render();
+ if(queue[qi]===t){
+  try{
+   const root=document.documentElement.style;
+   root.setProperty('--lab',`center/cover url(${t.cover})`);
+   $('#art').hidden=false;$('#disc').hidden=true;$('#art').src=t.cover;
+   if(ms)ms.metadata=new MediaMetadata({title:t.name,artist:'Giradischi',album:queueName||'Giradischi',artwork:[{src:t.cover,sizes:'320x320',type:'image/jpeg'}]});
+  }catch(e){}
+ }
+}
+function removeCover(t){
+ cPut(t.id,null);
+ if(t.cover){URL.revokeObjectURL(t.cover);t.cover=null}
+ render();
+ if(queue[qi]===t){
+  try{
+   const root=document.documentElement.style;
+   root.removeProperty('--lab');
+   $('#art').hidden=true;$('#disc').hidden=false;
+   if(ms)ms.metadata=new MediaMetadata({title:t.name,artist:'Giradischi',album:queueName||'Giradischi'});
+  }catch(e){}
+ }
+}
+$('#coverFile').onchange=e=>{const f=e.target.files[0];if(f&&coverTarget)setCover(coverTarget,f);e.target.value='';coverTarget=null};
 function addSheet(p){sheet('Aggiungi a '+p.name,()=>tracks.length?tracks.map(t=>({text:t.name,check:p.ids.includes(t.id),keep:1,fn:()=>toggle(p,t.id)})):[{text:'Prima aggiungi dei brani alla libreria'}])}
 function plMenu(p){sheet(p.name,()=>[
  {text:'Rinomina',fn:()=>{const n=prompt('Nuovo nome',p.name);if(n&&n.trim()){p.name=n.trim();save()}}},
