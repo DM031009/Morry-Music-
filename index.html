@@ -614,7 +614,7 @@ function play(list,i){queue=list.slice();qi=i;queueName=listName;loadCur(true)}
 function loadCur(go){
  const t=queue[qi];if(!t)return;
  advancing=false;audio.src=t.url;applyLoop();
- if(go)audio.play().catch(()=>{});
+ if(go)audio.play().catch(()=>{want=false});
  try{setHandlers()}catch(e){}
  $('#ftitle').textContent=t.name;$('#mtitle').textContent=t.name;$('#fsub').textContent=(queueName?queueName+' · ':'')+`Brano ${qi+1} di ${queue.length}`;const m=$('#mini');m.hidden=false;requestAnimationFrame(()=>m.classList.add('show'));
  try{
@@ -628,7 +628,7 @@ function loadCur(go){
 }
 function step(dir,auto){
  if(!queue.length)return;
- if(loopMode==='one'){audio.currentTime=0;audio.play().catch(()=>{});return}
+ if(loopMode==='one'){audio.currentTime=0;audio.play().catch(()=>{want=false});return}
  let n;
  if(shuffle&&queue.length>1){do n=Math.floor(Math.random()*queue.length);while(n===qi)}
  else{n=qi+dir;if(n>=queue.length||n<0){if(auto&&loopMode==='off'){want=false;audio.pause();return}n=(n+queue.length)%queue.length}}
@@ -686,7 +686,7 @@ function addSheet(p){sheet('Aggiungi a '+p.name,()=>tracks.length?tracks.map(t=>
 function plMenu(p){sheet(p.name,()=>[
  {text:'Rinomina',fn:()=>{const n=prompt('Nuovo nome',p.name);if(n&&n.trim()){p.name=n.trim();save()}}},
  {text:'Elimina playlist',danger:1,fn:()=>{if(confirm('Eliminare “'+p.name+'”? I brani restano nella libreria.')){playlists=playlists.filter(x=>x!==p);openPl=null;save()}}}])}
-const img=(el,u)=>{el.style.backgroundImage=`url(${u})`;el.style.backgroundSize='cover';el.style.backgroundPosition='center'};
+const img=(el,u)=>{if(u&&String(u).startsWith('blob:')){el.style.backgroundImage=`url(${u})`;el.style.backgroundSize='cover';el.style.backgroundPosition='center'}};
 function thumb(t){const th=h('span','th',t.cover?'':'♪');if(t.cover)img(th,t.cover);else th.style.background=`hsl(${t.h} 45% 45%)`;return th}
 function row(t,list,i,...btns){
  const li=h('li',queue[qi]===t?'cur':''),on=fav().ids.includes(t.id),b=h('button','t',null,()=>play(list,i));li._id=t.id;
@@ -729,6 +729,7 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{if(b.dataset
 
 /* ---- Riordino per trascinamento (maniglia ≡) ---- */
 function enableDrag(ul,p){
+ if(!ul||!ul.children.length)return;
  ul.querySelectorAll('.grip').forEach(g=>g.onpointerdown=e=>{
   e.preventDefault();const li=g.closest('li');ul.setPointerCapture(e.pointerId);li.classList.add('drag');
   ul.onpointermove=ev=>{for(const o of ul.children){if(o===li)continue;const r=o.getBoundingClientRect();
@@ -797,7 +798,8 @@ function setHandlers(){
  if(!ms)return;
  const set=(a,f)=>{try{ms.setActionHandler(a,f)}catch(e){}};
  set('play',()=>audio.play());set('pause',()=>{want=false;audio.pause()});set('stop',()=>{want=false;audio.pause()});
- set('nexttrack',()=>step(1));set('previoustrack',()=>step(-1));
+ set('nexttrack',()=>step(1));
+ set('previoustrack',()=>{if(audio.currentTime>3)audio.currentTime=0;else step(-1)});
  set('seekbackward',null);set('seekforward',null);set('seekto',null);
 }
 setHandlers();
